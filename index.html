@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>わくわく！すごろくパーティー</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="confetti-layer" aria-hidden="true"></div>
+
+  <!-- ========== スタート画面 ========== -->
+  <section id="setup-screen" class="screen active" aria-label="ゲーム設定">
+    <div class="setup-card">
+      <header class="setup-header">
+        <div class="title-badge">4〜6人用 パーティーボードゲーム</div>
+        <h1 class="game-title">
+          <span class="title-pop">わくわく！</span>すごろくパーティー
+        </h1>
+        <p class="setup-subtitle">
+          1台のPC・タブレットをみんなで囲んで遊ぼう！<br />
+          全30マス＋毎ラウンドのリアルミニゲームで大逆転を狙え！
+        </p>
+      </header>
+
+      <div class="setup-section">
+        <div class="section-label">1. プレイヤー人数をえらぶ</div>
+        <div class="player-count-selector" role="group" aria-label="プレイヤー人数">
+          <button type="button" class="count-btn active" data-count="4">4人</button>
+          <button type="button" class="count-btn" data-count="5">5人</button>
+          <button type="button" class="count-btn" data-count="6">6人</button>
+        </div>
+      </div>
+
+      <div class="setup-section">
+        <div class="section-label">2. プレイヤーの名前・アイコン・色をきめる</div>
+        <div id="player-setup-list" class="player-setup-grid"></div>
+      </div>
+
+      <div class="setup-rules-preview">
+        <div class="rule-chip">🎲 全30マス</div>
+        <div class="rule-chip">✨ イベントマス3箇所</div>
+        <div class="rule-chip">🎉 毎ラウンド ミニゲーム（+3マス）</div>
+      </div>
+
+      <div class="setup-actions">
+        <button id="start-game-btn" type="button" class="primary-btn huge-btn">
+          ゲームスタート！
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== ゲーム画面 ========== -->
+  <section id="game-screen" class="screen" aria-label="すごろくゲーム画面">
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <span class="mini-logo">🎲 すごろくパーティー</span>
+        <div class="round-pill" id="round-display">ラウンド 1</div>
+      </div>
+      <div class="top-bar-center">
+        <div class="turn-banner" id="turn-banner">
+          <span class="turn-avatar" id="turn-avatar">🦊</span>
+          <span class="turn-text"><strong id="turn-player-name">プレイヤー1</strong> のターン！</span>
+          <span class="bonus-tag hidden" id="bonus-tag">ボーナス！</span>
+        </div>
+      </div>
+      <div class="top-bar-right">
+        <button id="sound-toggle-btn" type="button" class="icon-pill-btn" title="効果音 ON/OFF">🔊 効果音 ON</button>
+        <button id="reset-game-btn" type="button" class="icon-pill-btn danger-outline">設定に戻る</button>
+      </div>
+    </header>
+
+    <main class="game-layout">
+      <!-- すごろく盤面 -->
+      <section class="board-panel" aria-label="すごろく盤面">
+        <div class="board-legend">
+          <span class="legend-item"><span class="legend-dot start"></span>スタート</span>
+          <span class="legend-item"><span class="legend-dot normal"></span>通常マス</span>
+          <span class="legend-item"><span class="legend-dot event"></span>✨ イベントマス（8 / 16 / 23）</span>
+          <span class="legend-item"><span class="legend-dot goal"></span>👑 ゴール（30）</span>
+        </div>
+        <div id="board-grid" class="board-grid" role="grid" aria-label="全30マスの盤面"></div>
+      </section>
+
+      <!-- 右サイドバー：サイコロ操作・順位・ターン順・ログ -->
+      <aside class="side-panel">
+        <!-- サイコロ＆操作カード -->
+        <div class="control-card" id="control-card">
+          <div class="current-player-card" id="current-player-card">
+            <div class="current-token-preview" id="current-token-preview">🦊</div>
+            <div class="current-player-meta">
+              <div class="current-label">いまのプレイヤー</div>
+              <div class="current-name" id="sidebar-player-name">プレイヤー1</div>
+              <div class="current-pos" id="sidebar-player-pos">現在 0 / 30 マス</div>
+            </div>
+          </div>
+
+          <div class="dice-stage">
+            <div id="dice-box" class="dice-box" aria-live="polite">
+              <div id="dice-face" class="dice-face">🎲</div>
+            </div>
+            <div id="dice-result-text" class="dice-result-text">ボタンを押してサイコロを振ろう！</div>
+          </div>
+
+          <button id="roll-dice-btn" type="button" class="primary-btn roll-btn">
+            🎲 サイコロを振る！
+          </button>
+        </div>
+
+        <!-- 現在の順位カード -->
+        <div class="status-card">
+          <h2 class="card-heading">🏆 現在の順位 ＆ 次のターン</h2>
+          <div id="next-turn-strip" class="next-turn-strip"></div>
+          <ul id="ranking-list" class="ranking-list"></ul>
+        </div>
+
+        <!-- 実況ログ -->
+        <div class="status-card log-card">
+          <h2 class="card-heading">📣 パーティー実況</h2>
+          <ul id="event-log" class="event-log"></ul>
+        </div>
+      </aside>
+    </main>
+  </section>
+
+  <!-- ========== イベントマス演出モーダル ========== -->
+  <div id="event-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="event-modal-title">
+    <div class="modal-card event-modal-card">
+      <div class="modal-badge event-badge">✨ イベントマス発動！</div>
+      <div id="event-modal-icon" class="event-modal-icon">🚀</div>
+      <h2 id="event-modal-title" class="modal-title">先頭に合流！</h2>
+      <p id="event-modal-desc" class="modal-desc"></p>
+      <div class="modal-actions">
+        <button id="event-confirm-btn" type="button" class="primary-btn">OK！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== ミニゲームタイム ポップアップ ========== -->
+  <div id="minigame-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="minigame-title">
+    <div class="modal-card minigame-modal-card">
+      <div class="modal-badge minigame-badge" id="minigame-round-badge">🎉 ラウンド1 終了！</div>
+      <h2 class="modal-title minigame-heading">ミニゲームタイム！</h2>
+      <p class="minigame-lead">みんなでリアルに挑戦しよう！勝った人は <strong>＋3マス</strong> 進めるよ！</p>
+
+      <div class="minigame-prompt-box">
+        <div class="minigame-prompt-header">
+          <span class="minigame-category" id="minigame-category">瞬発力</span>
+          <button id="reroll-minigame-btn" type="button" class="reroll-btn" title="別のお題にする">🔄 別のお題</button>
+        </div>
+        <div id="minigame-icon" class="minigame-icon">✊</div>
+        <h3 id="minigame-title" class="minigame-title">全員で一斉にじゃんけん！</h3>
+        <p id="minigame-desc" class="minigame-desc">勝った人（複数可）に＋3マス！</p>
+      </div>
+
+      <div class="winner-select-section">
+        <div class="winner-select-label">🏆 勝者を選んでください（複数選択OK・なしでもOK）</div>
+        <div id="minigame-winner-list" class="winner-checkbox-grid"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="minigame-submit-btn" type="button" class="primary-btn huge-btn">
+          報酬を付与して次のラウンドへ 🚀
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== ゴール（優勝）モーダル ========== -->
+  <div id="victory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+    <div class="modal-card victory-modal-card">
+      <div class="modal-badge victory-badge">🎊 GOAL！ 決着！ 🎊</div>
+      <div id="victory-crown" class="victory-crown">👑</div>
+      <h2 id="victory-title" class="modal-title">優勝おめでとう！</h2>
+      <p id="victory-subtitle" class="modal-desc"></p>
+      <div id="final-standings" class="final-standings"></div>
+      <div class="modal-actions victory-actions">
+        <button id="play-again-same-btn" type="button" class="primary-btn">同じメンバーでもう一度！</button>
+        <button id="back-to-setup-btn" type="button" class="secondary-btn">設定画面に戻る</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
