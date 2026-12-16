@@ -190,6 +190,32 @@
     </div>
   </div>
 
+  <!-- ========== VSバトル ポップアップ（同マス停止時の直接対決） ========== -->
+  <div id="vs-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="vs-heading">
+    <div class="modal-card vs-modal-card">
+      <div class="modal-badge vs-badge" id="vs-tile-badge">⚔️ 10マス目で激突！</div>
+      <h2 id="vs-heading" class="modal-title vs-heading">VSバトル発生！</h2>
+      <p id="vs-matchup-text" class="vs-matchup-text"></p>
+
+      <div class="vs-announce-box">
+        <div class="vs-clash-row">⚔️ 🔥 ⚔️</div>
+        <p class="vs-main-msg">現実でVS対決を行ってください！</p>
+        <p class="vs-sub-msg">リアルで勝負を決めたあと、勝者（＋1マス進む人）を選んでね！</p>
+      </div>
+
+      <div class="winner-select-section">
+        <div class="winner-select-label">🏆 勝者を選択してください（＋1マス進みます／複数選択・なしもOK）</div>
+        <div id="vs-winner-list" class="winner-checkbox-grid"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="vs-submit-btn" type="button" class="primary-btn huge-btn vs-submit-btn">
+          勝者を確定して＋1マス進む ⚔️
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ========== ゴール（優勝）モーダル ========== -->
   <div id="victory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
     <div class="modal-card victory-modal-card">

@@ -8,6 +8,7 @@
   const TOTAL_TILES = 30;
   const EVENT_TILES = [8, 16, 23];
   const MINIGAME_REWARD_STEPS = 3;
+  const VS_REWARD_STEPS = 1;
 
   const TOKEN_TYPES = {
     flower: {
@@ -138,6 +139,10 @@
       minigame: () => {
         [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.11, "triangle", 0.12, i * 0.08));
       },
+      vs: () => {
+        playTone(392, 0.09, "sawtooth", 0.07, 0);
+        playTone(587.33, 0.14, "sawtooth", 0.08, 0.08);
+      },
       victory: () => {
         [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
           playTone(f, 0.22, "triangle", 0.14, i * 0.11)
@@ -158,6 +163,7 @@
     isBusy: false,
     gameOver: false,
     pendingEventAction: null,
+    pendingVsContext: null,
   };
 
   // =========================================================
@@ -199,6 +205,12 @@
   const minigameRoundBadge = document.getElementById("minigame-round-badge");
   const minigameWinnerList = document.getElementById("minigame-winner-list");
   const minigameSubmitBtn = document.getElementById("minigame-submit-btn");
+
+  const vsModal = document.getElementById("vs-modal");
+  const vsTileBadge = document.getElementById("vs-tile-badge");
+  const vsMatchupText = document.getElementById("vs-matchup-text");
+  const vsWinnerList = document.getElementById("vs-winner-list");
+  const vsSubmitBtn = document.getElementById("vs-submit-btn");
 
   const victoryModal = document.getElementById("victory-modal");
   const victoryTitle = document.getElementById("victory-title");
@@ -570,6 +582,7 @@
     state.isBusy = false;
     state.gameOver = false;
     state.pendingEventAction = null;
+    state.pendingVsContext = null;
 
     eventLog.innerHTML = "";
     diceResultText.textContent = `${state.players[0].name} さんの番！出た目の数字を押してね`;
@@ -587,6 +600,7 @@
   function hideAllModals() {
     eventModal.classList.add("hidden");
     minigameModal.classList.add("hidden");
+    vsModal.classList.add("hidden");
     victoryModal.classList.add("hidden");
   }
 
@@ -705,7 +719,7 @@
       return;
     }
 
-    advanceTurnOrRound();
+    runVsQueue(buildCollisionQueue([player.pos]), () => advanceTurnOrRound());
   }
 
   diceNumButtons.forEach((btn) => {
@@ -756,7 +770,8 @@
           addLog(`❓ [ハテナマス] ${player.name}：すでに1位の1マス後ろ！`, "event");
         }
       }
-      state.pendingEventAction = () => advanceTurnOrRound();
+      state.pendingEventAction = () =>
+        runVsQueue(buildCollisionQueue([player.pos]), () => advanceTurnOrRound());
     } else if (eventType === 1) {
       // 2. みんなで前進！
       eventModalIcon.textContent = "🤝";
@@ -771,7 +786,7 @@
 
       state.pendingEventAction = () => {
         if (!checkVictory()) {
-          advanceTurnOrRound();
+          runVsQueue(buildCollisionQueue([player.pos]), () => advanceTurnOrRound());
         }
       };
     } else {
@@ -782,10 +797,12 @@
       addLog(`🎲✨ [ハテナマス] ${player.name} が「ボーナスサイコロ！」を獲得！`, "event");
 
       state.pendingEventAction = () => {
-        state.isBonusTurn = true;
-        state.isBusy = false;
-        diceResultText.textContent = `ボーナス！ ${player.name} さん、もう1回振って出目を入力しよう！`;
-        updateHUD();
+        runVsQueue(buildCollisionQueue([player.pos]), () => {
+          state.isBonusTurn = true;
+          state.isBusy = false;
+          diceResultText.textContent = `ボーナス！ ${player.name} さん、もう1回振って出目を入力しよう！`;
+          updateHUD();
+        });
       };
     }
 
@@ -845,6 +862,7 @@
     minigameModal.classList.add("hidden");
 
     const winners = state.players.filter((p) => checkedIds.includes(p.id));
+    let movedTiles = [];
 
     if (winners.length > 0) {
       const names = winners
@@ -867,16 +885,125 @@
       }
 
       if (checkVictory()) return;
+      movedTiles = winners.map((w) => w.pos);
     } else {
       addLog(`🎮 [ミニゲーム] 引き分け（勝者なし）で次のラウンドへ！`, "minigame");
     }
 
-    state.round += 1;
-    state.turnIndex = 0;
-    state.isBonusTurn = false;
-    state.isBusy = false;
-    diceResultText.textContent = `ROUND ${state.round} スタート！ ${state.players[0].name} さんの出た目を入力してね`;
-    updateHUD();
+    const startNextRound = () => {
+      state.round += 1;
+      state.turnIndex = 0;
+      state.isBonusTurn = false;
+      state.isBusy = false;
+      diceResultText.textContent = `ROUND ${state.round} スタート！ ${state.players[0].name} さんの出た目を入力してね`;
+      updateHUD();
+    };
+
+    runVsQueue(buildCollisionQueue(movedTiles), startNextRound);
+  });
+
+  // =========================================================
+  // VSバトル（同じマス停止時の直接対決）
+  // =========================================================
+  function getVsPlayersAt(tilePos) {
+    if (tilePos <= 0 || tilePos >= TOTAL_TILES) return [];
+    return state.players.filter((p) => p.pos === tilePos);
+  }
+
+  function buildCollisionQueue(candidateTiles) {
+    const unique = [...new Set(candidateTiles)];
+    return unique.filter((pos) => getVsPlayersAt(pos).length >= 2);
+  }
+
+  function runVsQueue(queue, onAllDone) {
+    if (state.gameOver) return;
+    if (queue.length === 0) {
+      if (onAllDone) onAllDone();
+      return;
+    }
+
+    const tilePos = queue.shift();
+    const fighters = getVsPlayersAt(tilePos);
+    if (fighters.length < 2) {
+      runVsQueue(queue, onAllDone);
+      return;
+    }
+
+    SoundFX.vs();
+    highlightTile(tilePos);
+
+    const fighterNames = fighters.map((p) => p.name).join(" と ");
+    vsTileBadge.textContent = `⚔️ ${tilePos}マス目で激突！`;
+    vsMatchupText.textContent = `${fighterNames} が同じマスで遭遇！`;
+    diceResultText.textContent = `⚔️ ${fighterNames} がVSバトル中！`;
+    addLog(`⚔️ [VSバトル] ${tilePos}マス目で ${fighterNames} がVSバトル！`, "vs");
+
+    vsWinnerList.innerHTML = "";
+    fighters.forEach((p) => {
+      const pMeta = getTokenMeta(p.tokenId);
+      const label = document.createElement("label");
+      label.className = "winner-option";
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = String(p.id);
+      checkbox.addEventListener("change", () => {
+        label.classList.toggle("checked", checkbox.checked);
+      });
+
+      const avatar = document.createElement("span");
+      avatar.className = "winner-avatar";
+      avatar.style.backgroundColor = pMeta.bg;
+      avatar.style.borderColor = pMeta.color;
+      avatar.innerHTML = pMeta.svg;
+
+      const name = document.createElement("span");
+      name.className = "winner-name";
+      name.textContent = `${p.name}（${pMeta.name}）`;
+
+      label.append(checkbox, avatar, name);
+      vsWinnerList.appendChild(label);
+    });
+
+    state.pendingVsContext = { fighters, tilePos, queue, onAllDone };
+    vsModal.classList.remove("hidden");
+  }
+
+  vsSubmitBtn.addEventListener("click", async () => {
+    const ctx = state.pendingVsContext;
+    state.pendingVsContext = null;
+    vsModal.classList.add("hidden");
+    if (!ctx) return;
+
+    const checkedIds = Array.from(
+      vsWinnerList.querySelectorAll('input[type="checkbox"]:checked')
+    ).map((cb) => Number(cb.value));
+
+    const winners = ctx.fighters.filter((p) => checkedIds.includes(p.id));
+
+    if (winners.length > 0) {
+      const winnerNames = winners
+        .map((w) => `${w.name}（${getTokenMeta(w.tokenId).name}）`)
+        .join("、");
+      winners.forEach((w) => {
+        w.pos = Math.min(TOTAL_TILES, w.pos + VS_REWARD_STEPS);
+      });
+      SoundFX.step(2);
+      renderTokens();
+      updateHUD();
+      addLog(
+        `🏆 [VSバトル勝者] ${winnerNames} が勝利し ＋${VS_REWARD_STEPS}マス進んだ！`,
+        "vs"
+      );
+      await sleep(220);
+
+      if (checkVictory()) return;
+    } else {
+      addLog(`⚔️ [VSバトル] 引き分けで決着！移動なしで続行！`, "vs");
+    }
+
+    // VSゲームの報酬移動では再度のVSゲームを発生させず、残りのキューまたは元のターン進行へ戻る
+    runVsQueue(ctx.queue, ctx.onAllDone);
   });
 
   // =========================================================
