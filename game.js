@@ -5,8 +5,8 @@
   // 定数・4種類のキャラアイコン定義 (SVGイラスト)
   // =========================================================
   const PLAYER_COUNT = 4;
-  const TOTAL_TILES = 30;
-  const EVENT_TILES = [8, 16, 23];
+  const TOTAL_TILES = 40;
+  const EVENT_TILES = [10, 20, 30];
   const MINIGAME_REWARD_STEPS = 3;
   const VS_REWARD_STEPS = 1;
 
@@ -86,7 +86,7 @@
   const TOKEN_ORDER = ["flower", "geso", "kinoko", "star"];
 
   // =========================================================
-  // サウンド (Web Audio API)
+  // サウンド (Web Audio API - レトロポップ電子音)
   // =========================================================
   const SoundFX = (() => {
     let ctx = null;
@@ -104,7 +104,7 @@
       return ctx;
     }
 
-    function playTone(freq, duration = 0.08, type = "sine", volume = 0.12, delay = 0) {
+    function playTone(freq, duration = 0.08, type = "square", volume = 0.07, delay = 0, endFreq = null) {
       const c = getCtx();
       if (!c) return;
       const now = c.currentTime + delay;
@@ -112,41 +112,73 @@
       const gain = c.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(volume, now);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      }
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain);
       gain.connect(c.destination);
       osc.start(now);
-      osc.stop(now + duration);
+      osc.stop(now + duration + 0.01);
     }
 
     return {
       isEnabled: () => enabled,
+      unlock: () => {
+        getCtx();
+      },
       toggle: () => {
         enabled = !enabled;
+        if (enabled) getCtx();
         return enabled;
       },
+      // サイコロ出目ボタン決定音（「ピッ！」）
       coin: () => {
-        playTone(987.77, 0.07, "square", 0.06, 0);
-        playTone(1318.51, 0.16, "square", 0.06, 0.07);
+        playTone(1046.5, 0.06, "square", 0.05, 0);
+        playTone(1567.98, 0.09, "square", 0.045, 0.045);
       },
-      step: (idx = 0) => playTone(520 + idx * 45, 0.07, "triangle", 0.12),
+      // 1マス進む軽いステップ音（「ポコッ、ポコッ…」）
+      step: (idx = 0) => {
+        const base = 360 + (idx % 6) * 28;
+        playTone(base, 0.075, "triangle", 0.1, 0, base * 1.45);
+      },
+      // 3. イベントマス発動（ハテナブロック「ピコン！ポヨヨン！」）
       event: () => {
-        playTone(523.25, 0.09, "square", 0.06, 0);
-        playTone(659.25, 0.09, "square", 0.06, 0.08);
-        playTone(783.99, 0.16, "square", 0.07, 0.16);
+        playTone(440, 0.09, "square", 0.055, 0, 880);
+        playTone(987.77, 0.07, "square", 0.055, 0.08);
+        playTone(1318.51, 0.22, "square", 0.06, 0.14);
       },
+      // 1. ミニゲームタイム（ワクワク上昇アルペジオ：ド→ミ→ソ→高いド！）
       minigame: () => {
-        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.11, "triangle", 0.12, i * 0.08));
+        playTone(523.25, 0.1, "square", 0.05, 0);
+        playTone(659.25, 0.1, "square", 0.05, 0.09);
+        playTone(783.99, 0.1, "square", 0.055, 0.18);
+        playTone(1046.5, 0.28, "triangle", 0.11, 0.27);
+        playTone(1046.5, 0.24, "square", 0.04, 0.27);
       },
+      // 2. VSバトル発生（緊張感のある「ジャーン！」連続音）
       vs: () => {
-        playTone(392, 0.09, "sawtooth", 0.07, 0);
-        playTone(587.33, 0.14, "sawtooth", 0.08, 0.08);
+        playTone(196.0, 0.18, "sawtooth", 0.065, 0);
+        playTone(233.08, 0.18, "sawtooth", 0.06, 0.12);
+        playTone(293.66, 0.34, "sawtooth", 0.07, 0.24);
+        playTone(587.33, 0.28, "square", 0.04, 0.24);
       },
+      // 4. ゴール到達（華やかなステージクリア・ファンファーレ）
       victory: () => {
-        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
-          playTone(f, 0.22, "triangle", 0.14, i * 0.11)
-        );
+        const notes = [
+          [523.25, 0.1, 0.0],
+          [659.25, 0.1, 0.1],
+          [783.99, 0.1, 0.2],
+          [1046.5, 0.18, 0.3],
+          [783.99, 0.1, 0.5],
+          [1046.5, 0.42, 0.62],
+        ];
+        notes.forEach(([f, d, t]) => {
+          playTone(f, d, "square", 0.05, t);
+          playTone(f / 2, d, "triangle", 0.07, t);
+        });
       },
     };
   })();
@@ -220,6 +252,15 @@
   const backToSetupBtn = document.getElementById("back-to-setup-btn");
   const confettiLayer = document.getElementById("confetti-layer");
 
+  const openRulesBtn = document.getElementById("open-rules-btn");
+  const closeRulesBtn = document.getElementById("close-rules-btn");
+  const rulesModal = document.getElementById("rules-modal");
+
+  const cutinOverlay = document.getElementById("cutin-overlay");
+  const cutinTitle = document.getElementById("cutin-title");
+  const cutinSub = document.getElementById("cutin-sub");
+  const cutinDeco = document.getElementById("cutin-deco");
+
   // =========================================================
   // ユーティリティ
   // =========================================================
@@ -248,6 +289,37 @@
       confettiLayer.appendChild(piece);
       piece.addEventListener("animationend", () => piece.remove());
     }
+  }
+
+  function playCutin({ type, title, subHtml, deco, duration = 1600, confettiCount = 0 }) {
+    return new Promise((resolve) => {
+      if (confettiCount > 0) launchConfetti(confettiCount);
+
+      cutinOverlay.className = `cutin-overlay cutin-${type}`;
+      cutinDeco.textContent = deco;
+      cutinTitle.textContent = title;
+      cutinSub.innerHTML = subHtml;
+      cutinOverlay.classList.remove("hidden");
+
+      let finished = false;
+      let holdTimer = null;
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (holdTimer) clearTimeout(holdTimer);
+        cutinOverlay.removeEventListener("click", finish);
+        cutinOverlay.classList.add("is-leaving");
+        setTimeout(() => {
+          cutinOverlay.classList.add("hidden");
+          cutinOverlay.classList.remove("is-leaving");
+          resolve();
+        }, 260);
+      };
+
+      cutinOverlay.addEventListener("click", finish, { once: true });
+      holdTimer = setTimeout(finish, duration);
+    });
   }
 
   // =========================================================
@@ -322,10 +394,10 @@
   }
 
   // =========================================================
-  // 盤面描画 (0〜30マスを蛇行配置)
+  // 盤面描画 (0〜40マスを蛇行配置)
   // =========================================================
   function getTileLayoutInfo(tileIndex, isCompact) {
-    const cols = isCompact ? 4 : 8;
+    const cols = isCompact ? 4 : 7;
     const row = Math.floor(tileIndex / cols);
     const offsetInRow = tileIndex % cols;
     const isEvenRow = row % 2 === 0;
@@ -365,7 +437,7 @@
       const layout = getTileLayoutInfo(i, isCompact);
       tile.style.gridRow = String(layout.row);
       if (i === TOTAL_TILES) {
-        tile.style.gridColumn = "1 / span 2";
+        tile.style.gridColumn = isCompact ? "1 / span 4" : "1 / span 2";
       } else {
         tile.style.gridColumn = String(layout.col);
       }
@@ -633,44 +705,56 @@
     if (winners.length === 0) return false;
 
     state.gameOver = true;
-    state.isBusy = false;
+    state.isBusy = true;
     updateHUD();
 
     SoundFX.victory();
-    launchConfetti(90);
-
-    const standings = getSortedStandings();
     const championNames = winners
       .map((w) => `${w.name}（${getTokenMeta(w.tokenId).name}）`)
       .join(" & ");
-    victoryTitle.textContent = `${championNames} 優勝！`;
-    victorySubtitle.textContent = `ROUND ${state.round} でゴール城に到達！おめでとうございます！`;
 
-    finalStandings.innerHTML = "";
-    let prevPos = null;
-    let rank = 0;
-    standings.forEach((p, idx) => {
-      if (p.pos !== prevPos) {
-        rank = idx + 1;
-        prevPos = p.pos;
-      }
-      const pMeta = getTokenMeta(p.tokenId);
-      const rem = Math.max(0, TOTAL_TILES - p.pos);
+    playCutin({
+      type: "goal",
+      title: "GOAL!",
+      subHtml: `${championNames} 優勝おめでとう！`,
+      deco: "👑🎉👑",
+      duration: 1900,
+      confettiCount: 110,
+    }).then(() => {
+      state.isBusy = false;
+      updateHUD();
 
-      const row = document.createElement("div");
-      row.className = `final-row${rank === 1 ? " winner" : ""}`;
-      row.innerHTML = `
-        <span class="rank-num${rank <= 3 ? ` rank-${rank}` : ""}">${rank}</span>
-        <span class="rank-dot" style="background:${pMeta.bg};border-color:${pMeta.color}">${pMeta.svg}</span>
-        <span class="rank-name"></span>
-        <span class="rank-pos">${p.pos}/${TOTAL_TILES}マス（${rem === 0 ? "ゴール！" : `あと${rem}マス`}）</span>
-      `;
-      row.querySelector(".rank-name").textContent = `${p.name}（${pMeta.name}）`;
-      finalStandings.appendChild(row);
+      const standings = getSortedStandings();
+      victoryTitle.textContent = `${championNames} 優勝！`;
+      victorySubtitle.textContent = `ROUND ${state.round} でゴール城に到達！おめでとうございます！`;
+
+      finalStandings.innerHTML = "";
+      let prevPos = null;
+      let rank = 0;
+      standings.forEach((p, idx) => {
+        if (p.pos !== prevPos) {
+          rank = idx + 1;
+          prevPos = p.pos;
+        }
+        const pMeta = getTokenMeta(p.tokenId);
+        const rem = Math.max(0, TOTAL_TILES - p.pos);
+
+        const row = document.createElement("div");
+        row.className = `final-row${rank === 1 ? " winner" : ""}`;
+        row.innerHTML = `
+          <span class="rank-num${rank <= 3 ? ` rank-${rank}` : ""}">${rank}</span>
+          <span class="rank-dot" style="background:${pMeta.bg};border-color:${pMeta.color}">${pMeta.svg}</span>
+          <span class="rank-name"></span>
+          <span class="rank-pos">${p.pos}/${TOTAL_TILES}マス（${rem === 0 ? "ゴール！" : `あと${rem}マス`}）</span>
+        `;
+        row.querySelector(".rank-name").textContent = `${p.name}（${pMeta.name}）`;
+        finalStandings.appendChild(row);
+      });
+
+      addLog(`👑 ${championNames} がゴール城（${TOTAL_TILES}マス）に到達し優勝！`, "goal");
+      victoryModal.classList.remove("hidden");
     });
 
-    addLog(`👑 ${championNames} がゴール城（${TOTAL_TILES}マス）に到達し優勝！`, "goal");
-    victoryModal.classList.remove("hidden");
     return true;
   }
 
@@ -719,7 +803,15 @@
       return;
     }
 
-    runVsQueue(buildCollisionQueue([player.pos]), () => advanceTurnOrRound());
+    finishMoveAfterStep(player, true);
+  }
+
+  function finishMoveAfterStep(player, triggerVsCheck = false) {
+    if (triggerVsCheck) {
+      runVsQueue(buildCollisionQueue([player.pos]), () => advanceTurnOrRound());
+      return;
+    }
+    advanceTurnOrRound();
   }
 
   diceNumButtons.forEach((btn) => {
@@ -770,8 +862,7 @@
           addLog(`❓ [ハテナマス] ${player.name}：すでに1位の1マス後ろ！`, "event");
         }
       }
-      state.pendingEventAction = () =>
-        runVsQueue(buildCollisionQueue([player.pos]), () => advanceTurnOrRound());
+      state.pendingEventAction = () => advanceTurnOrRound();
     } else if (eventType === 1) {
       // 2. みんなで前進！
       eventModalIcon.textContent = "🤝";
@@ -786,7 +877,7 @@
 
       state.pendingEventAction = () => {
         if (!checkVictory()) {
-          runVsQueue(buildCollisionQueue([player.pos]), () => advanceTurnOrRound());
+          advanceTurnOrRound();
         }
       };
     } else {
@@ -797,16 +888,23 @@
       addLog(`🎲✨ [ハテナマス] ${player.name} が「ボーナスサイコロ！」を獲得！`, "event");
 
       state.pendingEventAction = () => {
-        runVsQueue(buildCollisionQueue([player.pos]), () => {
-          state.isBonusTurn = true;
-          state.isBusy = false;
-          diceResultText.textContent = `ボーナス！ ${player.name} さん、もう1回振って出目を入力しよう！`;
-          updateHUD();
-        });
+        state.isBonusTurn = true;
+        state.isBusy = false;
+        diceResultText.textContent = `ボーナス！ ${player.name} さん、もう1回振って出目を入力しよう！`;
+        updateHUD();
       };
     }
 
-    eventModal.classList.remove("hidden");
+    const eventLabel = eventModalTitle.textContent;
+    playCutin({
+      type: "event",
+      title: "EVENT!",
+      subHtml: `${eventModalIcon.textContent} ${eventLabel}`,
+      deco: "❓✨❓",
+      duration: 1550,
+    }).then(() => {
+      eventModal.classList.remove("hidden");
+    });
   }
 
   eventConfirmBtn.addEventListener("click", () => {
@@ -851,7 +949,16 @@
       minigameWinnerList.appendChild(label);
     });
 
-    minigameModal.classList.remove("hidden");
+    playCutin({
+      type: "minigame",
+      title: "MINIGAME TIME!",
+      subHtml: `ROUND ${state.round} 終了！みんなでミニゲーム！`,
+      deco: "⭐ 🍄 ⭐",
+      duration: 1650,
+      confettiCount: 55,
+    }).then(() => {
+      minigameModal.classList.remove("hidden");
+    });
   }
 
   minigameSubmitBtn.addEventListener("click", async () => {
@@ -862,7 +969,6 @@
     minigameModal.classList.add("hidden");
 
     const winners = state.players.filter((p) => checkedIds.includes(p.id));
-    let movedTiles = [];
 
     if (winners.length > 0) {
       const names = winners
@@ -885,21 +991,17 @@
       }
 
       if (checkVictory()) return;
-      movedTiles = winners.map((w) => w.pos);
     } else {
       addLog(`🎮 [ミニゲーム] 引き分け（勝者なし）で次のラウンドへ！`, "minigame");
     }
 
-    const startNextRound = () => {
-      state.round += 1;
-      state.turnIndex = 0;
-      state.isBonusTurn = false;
-      state.isBusy = false;
-      diceResultText.textContent = `ROUND ${state.round} スタート！ ${state.players[0].name} さんの出た目を入力してね`;
-      updateHUD();
-    };
-
-    runVsQueue(buildCollisionQueue(movedTiles), startNextRound);
+    // ミニゲーム報酬による移動では VSゲームを発生させずに次のラウンドへ進む
+    state.round += 1;
+    state.turnIndex = 0;
+    state.isBonusTurn = false;
+    state.isBusy = false;
+    diceResultText.textContent = `ROUND ${state.round} スタート！ ${state.players[0].name} さんの出た目を入力してね`;
+    updateHUD();
   });
 
   // =========================================================
@@ -965,8 +1067,23 @@
       vsWinnerList.appendChild(label);
     });
 
+    const fighterSubHtml = fighters
+      .map((p) => {
+        const meta = getTokenMeta(p.tokenId);
+        return `<span><span class="cutin-sub-icon">${meta.svg}</span> ${p.name}</span>`;
+      })
+      .join(" <span>VS</span> ");
+
     state.pendingVsContext = { fighters, tilePos, queue, onAllDone };
-    vsModal.classList.remove("hidden");
+    playCutin({
+      type: "vs",
+      title: "VS BATTLE!",
+      subHtml: fighterSubHtml,
+      deco: "⚔️ 🔥 ⚔️",
+      duration: 1700,
+    }).then(() => {
+      vsModal.classList.remove("hidden");
+    });
   }
 
   vsSubmitBtn.addEventListener("click", async () => {
@@ -1023,6 +1140,21 @@
 
   playAgainSameBtn.addEventListener("click", () => startNewGame(true));
   backToSetupBtn.addEventListener("click", returnToSetup);
+
+  openRulesBtn.addEventListener("click", () => {
+    SoundFX.coin();
+    rulesModal.classList.remove("hidden");
+  });
+
+  closeRulesBtn.addEventListener("click", () => {
+    rulesModal.classList.add("hidden");
+  });
+
+  rulesModal.addEventListener("click", (e) => {
+    if (e.target === rulesModal) {
+      rulesModal.classList.add("hidden");
+    }
+  });
 
   let resizeTimer = null;
   window.addEventListener("resize", () => {

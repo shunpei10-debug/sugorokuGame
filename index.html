@@ -22,37 +22,35 @@
   </div>
   <div id="confetti-layer" aria-hidden="true"></div>
 
+  <!-- ========== 全画面カットイン演出オーバーレイ ========== -->
+  <div id="cutin-overlay" class="cutin-overlay hidden" role="status" aria-live="polite">
+    <div class="cutin-speedlines" aria-hidden="true"></div>
+    <div class="cutin-banner" id="cutin-banner">
+      <div class="cutin-deco" id="cutin-deco" aria-hidden="true"></div>
+      <div class="cutin-title" id="cutin-title">MINIGAME TIME!</div>
+      <div class="cutin-sub" id="cutin-sub">みんなでミニゲーム！</div>
+      <div class="cutin-skip-hint">タップでスキップ ▶</div>
+    </div>
+  </div>
+
   <!-- ========== スタート画面（4人固定） ========== -->
   <section id="setup-screen" class="screen active" aria-label="ゲーム設定">
     <div class="setup-card">
       <header class="setup-header">
-        <div class="title-badge">4人用・リアルサイコロ連動ボードゲーム</div>
-        <h1 class="game-title">
-          <span class="title-accent-red">アドベンチャー</span>
-          <span class="title-accent-gold">すごろくパーティー</span>
-        </h1>
-        <p class="setup-subtitle">
-          手元のリアルサイコロを振って、出た目を画面に入力しよう！<br />
-          全30マス＋毎ラウンドのミニゲームで大冒険！
-        </p>
+        <img src="title.gif" alt="アドベンチャーすごろくパーティー" class="title-gif" />
       </header>
 
       <div class="setup-section">
         <div class="section-label">4人のプレイヤー名とコマ（アイコン）をきめよう！</div>
-        <p class="setup-hint">アイコン：フラワー・ゲッソー・キノコ・スター（選ぶと他のプレイヤーと入れ替わります）</p>
         <div id="player-setup-list" class="player-setup-grid"></div>
-      </div>
-
-      <div class="setup-rules-preview">
-        <div class="rule-chip chip-coin">⭐ 全30マス</div>
-        <div class="rule-chip chip-q">❓ ハテナマス（8 / 16 / 23）</div>
-        <div class="rule-chip chip-dice">🎲 リアルサイコロ入力</div>
-        <div class="rule-chip chip-star">🍄 ラウンド毎ミニゲーム（+3マス）</div>
       </div>
 
       <div class="setup-actions">
         <button id="start-game-btn" type="button" class="primary-btn huge-btn">
           ぼうけんスタート！ ▶
+        </button>
+        <button id="open-rules-btn" type="button" class="secondary-btn rules-btn">
+          📖 ルール説明
         </button>
       </div>
     </div>
@@ -84,10 +82,10 @@
         <div class="board-legend">
           <span class="legend-item"><span class="legend-dot start"></span>スタート</span>
           <span class="legend-item"><span class="legend-dot normal"></span>草原・ブロックマス</span>
-          <span class="legend-item"><span class="legend-dot event"></span>❓ ハテナマス（8 / 16 / 23）</span>
-          <span class="legend-item"><span class="legend-dot goal"></span>🚩 ゴール城（30）</span>
+          <span class="legend-item"><span class="legend-dot event"></span>❓ ハテナマス（10 / 20 / 30）</span>
+          <span class="legend-item"><span class="legend-dot goal"></span>🚩 ゴール城（40）</span>
         </div>
-        <div id="board-grid" class="board-grid" role="grid" aria-label="全30マスの盤面"></div>
+        <div id="board-grid" class="board-grid" role="grid" aria-label="全40マスの盤面"></div>
       </section>
 
       <!-- 右サイドバー：リアルサイコロ入力・順位・ターン順・ログ -->
@@ -99,7 +97,7 @@
             <div class="current-player-meta">
               <div class="current-label">いまのプレイヤー</div>
               <div class="current-name" id="sidebar-player-name">プレイヤー1</div>
-              <div class="current-pos" id="sidebar-player-pos">現在 0マス（あと 30マス）</div>
+              <div class="current-pos" id="sidebar-player-pos">現在 0マス（あと 40マス）</div>
             </div>
           </div>
 
@@ -227,6 +225,25 @@
       <div class="modal-actions victory-actions">
         <button id="play-again-same-btn" type="button" class="primary-btn">同じメンバーでもう一度！</button>
         <button id="back-to-setup-btn" type="button" class="secondary-btn">設定画面に戻る</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== ルール説明モーダル ========== -->
+  <div id="rules-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-heading">
+    <div class="modal-card rules-modal-card">
+      <div class="modal-badge event-badge">📖 あそびかた</div>
+      <h2 id="rules-heading" class="modal-title">ルール説明</h2>
+      <ul class="rules-list">
+        <li><strong>👥 4人固定でプレイ：</strong>それぞれの名前とコマ（フラワー・ゲッソー・キノコ・スター）を選んでスタートします。他の人が使っているアイコンを選ぶと自動で入れ替わります。</li>
+        <li><strong>🎲 リアルサイコロ連動：</strong>手元でサイコロを振り、出た目の数字ボタン（<code>1</code>〜<code>6</code>）を画面で押すとコマが自動で進みます。</li>
+        <li><strong>🚩 全40マスでゴール：</strong>スタート（<code>0</code>マス目）から進み、先にゴール城（<code>40</code>マス目）へ到達したプレイヤーが優勝です！</li>
+        <li><strong>❓ イベントマス（10 / 20 / 30マス目）：</strong>止まると「先頭に合流！（1位の1マス後ろへワープ）」「みんなで前進！（全員＋1マス）」「ボーナスサイコロ！（もう1回振れる）」のどれかがランダムで発動します。</li>
+        <li><strong>⭐ ミニゲームタイム：</strong>4人全員が1回ずつ振り終わるごとに発生します。リアルでミニゲームを遊んだあと、勝者を選んで<strong>＋3マス</strong>進みます。</li>
+        <li><strong>⚔️ VSゲーム：</strong>サイコロの出目入力で他のプレイヤーと同じマスに止まったら直接対決！リアルで勝負して、勝者が<strong>＋1マス</strong>進みます。（イベント・ミニゲーム・VS報酬での移動では発生しません）</li>
+      </ul>
+      <div class="modal-actions">
+        <button id="close-rules-btn" type="button" class="primary-btn">閉じる</button>
       </div>
     </div>
   </div>
